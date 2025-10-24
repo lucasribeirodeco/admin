@@ -429,22 +429,31 @@ export function ThemeEditorView({ mode }: ThemeEditorProps) {
             </TabsList>
 
             <TabsContent value="org" className="space-y-6">
+              <div className="grid grid-cols-2 gap-6">
+                <Card className="border-2">
+                  <CardContent className="p-6">
+                    <PresetSelector 
+                      onSelectPreset={handleSelectPreset}
+                      selectedPresetId={selectedPresetId}
+                    />
+                  </CardContent>
+                </Card>
+
+                <Card className="border-2">
+                  <CardHeader className="pt-6">
+                    <CardTitle className="text-xl">Theme Preview</CardTitle>
+                    <CardDescription className="text-sm">
+                      See how your theme looks
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-6 pt-2">
+                    <ThemePreview />
+                  </CardContent>
+                </Card>
+              </div>
+
               <Card className="border-2">
                 <CardContent className="p-6">
-                  <PresetSelector 
-                    onSelectPreset={handleSelectPreset}
-                    selectedPresetId={selectedPresetId}
-                  />
-                </CardContent>
-              </Card>
-              <Card className="border-2">
-                <CardHeader className="pb-2 pt-6">
-                  <CardTitle className="text-2xl">Organization Theme</CardTitle>
-                  <CardDescription className="text-base">
-                    Define the default theme for your entire organization. This will be used as the fallback for all projects.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-0">
                   <ThemeForm
                     colorGroups={colorGroups}
                     handleVariableChange={handleVariableChange}
@@ -458,25 +467,31 @@ export function ThemeEditorView({ mode }: ThemeEditorProps) {
             </TabsContent>
 
             <TabsContent value="project" className="space-y-6">
-              <Card className="border-2">
-                <CardContent className="pt-6">
-                  <PresetSelector 
-                    onSelectPreset={handleSelectPreset}
-                    selectedPresetId={selectedPresetId}
-                  />
-                </CardContent>
-              </Card>
-            </TabsContent>
+              <div className="grid grid-cols-2 gap-6">
+                <Card className="border-2">
+                  <CardContent className="p-6">
+                    <PresetSelector 
+                      onSelectPreset={handleSelectPreset}
+                      selectedPresetId={selectedPresetId}
+                    />
+                  </CardContent>
+                </Card>
 
-            <TabsContent value="project" className="space-y-6">
+                <Card className="border-2">
+                  <CardHeader className="pb-4">
+                    <CardTitle className="text-xl">Theme Preview</CardTitle>
+                    <CardDescription className="text-sm">
+                      See how your theme looks
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <ThemePreview />
+                  </CardContent>
+                </Card>
+              </div>
+
               <Card className="border-2">
-                <CardHeader className="pb-2 pt-6">
-                  <CardTitle className="text-2xl">Project Theme</CardTitle>
-                  <CardDescription className="text-base">
-                    Override the organization theme for this specific project. Leave empty to use the organization theme.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-0">
+                <CardContent className="p-6">
                   <ThemeForm
                     colorGroups={colorGroups}
                     handleVariableChange={handleVariableChange}
@@ -503,18 +518,6 @@ export function ThemeEditorView({ mode }: ThemeEditorProps) {
               </Card>
             </TabsContent>
           </Tabs>
-
-          <Card className="border-2">
-            <CardHeader className="pb-4">
-              <CardTitle className="text-2xl">Theme Preview</CardTitle>
-              <CardDescription className="text-base">
-                See how your theme looks with common UI elements
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-6">
-              <ThemePreview />
-            </CardContent>
-          </Card>
         </div>
       </div>
     </div>
