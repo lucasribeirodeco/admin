@@ -6,6 +6,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@deco/ui/components/tooltip.tsx";
+import { useRef } from "react";
 
 interface ColorPickerProps {
   value: string;
@@ -34,26 +35,62 @@ export function ColorPicker({
   const displayValue = value || defaultValue;
   const hexColor = parseColorToHex(displayValue);
   const isHexColor = displayValue.startsWith("#");
+  const colorInputRef = useRef<HTMLInputElement>(null);
+
+  const handleCardClick = () => {
+    colorInputRef.current?.click();
+  };
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="relative">
-        <Input
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="font-mono text-xs pr-10"
-          placeholder={defaultValue || "Using default theme"}
+    <div className="relative group">
+      {/* Full background color card - clickable */}
+      <div
+        onClick={handleCardClick}
+        className="h-32 rounded-lg border-2 border-border shadow-sm cursor-pointer transition-all hover:border-primary/50 hover:shadow-md overflow-hidden"
+        style={{
+          backgroundColor: displayValue,
+        }}
+        title={displayValue}
+      >
+        {/* Gradient overlay for better text contrast */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+        
+        {/* Bottom input overlay */}
+        <div className="absolute bottom-0 left-0 right-0 p-2">
+          <Input
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onClick={(e) => e.stopPropagation()}
+            className="font-mono text-xs bg-background/95 backdrop-blur-sm border-border/50 shadow-lg"
+            placeholder={defaultValue || "Using default theme"}
+          />
+        </div>
+        
+        {/* Hidden color picker input */}
+        <input
+          ref={colorInputRef}
+          type="color"
+          value={isHexColor ? displayValue : hexColor}
+          onChange={(e) => {
+            onChange(e.target.value);
+          }}
+          className="absolute opacity-0 pointer-events-none"
         />
+        
+        {/* Reset button - top right */}
         {!isDefault && (
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  onClick={onReset}
-                  className="absolute right-2 top-0 bottom-0 flex items-center text-muted-foreground hover:text-foreground transition-colors"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onReset();
+                  }}
+                  className="absolute top-2 right-2 h-6 w-6 rounded-md bg-background/95 backdrop-blur-sm border border-border/50 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-background transition-all shadow-sm opacity-0 group-hover:opacity-100"
                 >
-                  <Icon name="close" size={16} />
+                  <Icon name="close" size={14} />
                 </button>
               </TooltipTrigger>
               <TooltipContent>
@@ -62,25 +99,6 @@ export function ColorPicker({
             </Tooltip>
           </TooltipProvider>
         )}
-      </div>
-      <div className="flex items-center gap-2">
-        {/* Color preview swatch */}
-        <div
-          className="flex-1 h-10 rounded border-2 border-border shadow-sm"
-          style={{
-            backgroundColor: displayValue,
-          }}
-          title={displayValue}
-        />
-        {/* Always show color picker - it works for all colors */}
-        <input
-          type="color"
-          value={isHexColor ? displayValue : hexColor}
-          onChange={(e) => {
-            onChange(e.target.value);
-          }}
-          className="w-10 h-10 rounded border border-input cursor-pointer shrink-0"
-        />
       </div>
     </div>
   );

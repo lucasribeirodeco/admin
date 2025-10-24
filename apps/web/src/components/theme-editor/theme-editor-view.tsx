@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,24 +17,11 @@ import { Button } from "@deco/ui/components/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@deco/ui/components/card.tsx";
 import {
   Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
 } from "@deco/ui/components/form.tsx";
-import { Input } from "@deco/ui/components/input.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@deco/ui/components/tabs.tsx";
 import { Spinner } from "@deco/ui/components/spinner.tsx";
 import { toast } from "@deco/ui/components/sonner.tsx";
 import { Icon } from "@deco/ui/components/icon.tsx";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@deco/ui/components/tooltip.tsx";
 import { useCurrentTeam } from "../sidebar/team-selector.tsx";
 import { ThemePreview } from "./theme-preview.tsx";
 import { ColorPicker } from "./color-picker.tsx";
@@ -62,17 +49,7 @@ interface ThemeVariableInputProps {
 
 function ThemeVariableInput({ variable, onChange }: ThemeVariableInputProps) {
   return (
-    <div className="flex flex-col gap-4 p-6 rounded-lg border border-border bg-card hover:bg-accent/5 transition-colors">
-      <div className="flex items-start justify-between gap-3 min-h-[2.5rem]">
-        <div className="text-sm font-semibold capitalize leading-tight">
-          {variable.key.replace("--", "").replace(/-/g, " ")}
-        </div>
-        {variable.isDefault && (
-          <div className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-md font-medium shrink-0">
-            Default
-          </div>
-        )}
-      </div>
+    <div className="flex flex-col gap-3">
       <ColorPicker
         value={variable.value}
         defaultValue={variable.defaultValue}
@@ -80,6 +57,16 @@ function ThemeVariableInput({ variable, onChange }: ThemeVariableInputProps) {
         onChange={onChange}
         onReset={() => onChange("")}
       />
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-sm font-medium capitalize leading-tight">
+          {variable.key.replace("--", "").replace(/-/g, " ")}
+        </div>
+        {variable.isDefault && (
+          <div className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded font-medium shrink-0">
+            Default
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -120,7 +107,7 @@ function ThemeForm({
               <h3 className="text-xl font-semibold text-foreground">{group.name}</h3>
               <div className="flex-1 h-px bg-border" />
             </div>
-            <div className="grid grid-cols-4 gap-2 px-6">
+            <div className="grid grid-cols-4 gap-4 px-6">
               {group.variables.map((variable) => (
                 <ThemeVariableInput
                   key={variable.key}
@@ -261,15 +248,11 @@ export function ThemeEditorView({ mode }: ThemeEditorProps) {
     return JSON.stringify(formValues) !== JSON.stringify(currentValues);
   }, [form.watch("themeVariables"), currentTheme]);
 
-  const handleVariableChange = (key: ThemeVariable, newValue: string) => {
-    const currentValues = form.getValues("themeVariables");
-    const updatedValues = {
-      ...currentValues,
-      [key]: newValue || undefined,
-    };
-    form.setValue("themeVariables", updatedValues);
+  // Debounce timer ref
+  const debounceTimerRef = useRef<number | undefined>(undefined);
 
-    // Apply optimistic update to CSS variables
+  const handleVariableChange = useCallback((key: ThemeVariable, newValue: string) => {
+    // Immediately apply to CSS for instant visual feedback
     if (newValue) {
       document.documentElement.style.setProperty(key, newValue);
     } else {
@@ -278,7 +261,21 @@ export function ThemeEditorView({ mode }: ThemeEditorProps) {
         document.documentElement.style.setProperty(key, defaultValue);
       }
     }
-  };
+
+    // Debounce the form update to reduce re-renders
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+
+    debounceTimerRef.current = window.setTimeout(() => {
+      const currentValues = form.getValues("themeVariables");
+      const updatedValues = {
+        ...currentValues,
+        [key]: newValue || undefined,
+      };
+      form.setValue("themeVariables", updatedValues, { shouldDirty: true });
+    }, 100);
+  }, [form]);
 
   async function onSubmit(data: ThemeEditorFormValues) {
     try {
@@ -336,10 +333,81 @@ export function ThemeEditorView({ mode }: ThemeEditorProps) {
     
     // Apply preset to form
     const presetVariables = preset.theme.variables || {};
-    form.setValue("themeVariables", presetVariables);
+
+    // Derive brand variants if missing to match our schema
+    const defaultPrimaryLight = DEFAULT_THEME.variables?.["--primary-light"] || "#d0ec1a";
+    const defaultPrimaryDark = DEFAULT_THEME.variables?.["--primary-dark"] || "#07401a";
+
+    function clamp(value: number, min: number, max: number): number {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function toHex(n: number): string {
+      const clamped = clamp(Math.round(n), 0, 255);
+      return clamped.toString(16).padStart(2, "0");
+    }
+
+    function adjustHexTowards(hex: string, target: 0 | 255, t: number): string {
+      const clean = hex.replace("#", "");
+      if (clean.length !== 6) return hex;
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      const newR = r + (target - r) * t;
+      const newG = g + (target - g) * t;
+      const newB = b + (target - b) * t;
+      return `#${toHex(newR)}${toHex(newG)}${toHex(newB)}`;
+    }
+
+    function parseOklch(color: string): { l: number; c: number; h: number; percent: boolean } | null {
+      const m = color.match(/oklch\(\s*([0-9.]+)(%?)\s+([0-9.]+)\s+([0-9.]+)\s*\)/i);
+      if (!m) return null;
+      const lRaw = parseFloat(m[1]);
+      const percent = m[2] === "%";
+      const l = percent ? lRaw / 100 : lRaw;
+      const c = parseFloat(m[3]);
+      const h = parseFloat(m[4]);
+      return { l, c, h, percent };
+    }
+
+    function formatOklch({ l, c, h, percent }: { l: number; c: number; h: number; percent: boolean }): string {
+      const lOut = percent ? `${clamp(l * 100, 0, 100).toFixed(1)}%` : l.toFixed(3);
+      return `oklch(${lOut} ${c} ${h})`;
+    }
+
+    function lighten(color: string, t = 0.28): string {
+      if (color.startsWith("#")) return adjustHexTowards(color, 255, t);
+      const parsed = parseOklch(color);
+      if (parsed) {
+        return formatOklch({ ...parsed, l: clamp(parsed.l + t, 0, 1) });
+      }
+      return color;
+    }
+
+    function darken(color: string, t = 0.28): string {
+      if (color.startsWith("#")) return adjustHexTowards(color, 0, t);
+      const parsed = parseOklch(color);
+      if (parsed) {
+        return formatOklch({ ...parsed, l: clamp(parsed.l - t, 0, 1) });
+      }
+      return color;
+    }
+
+    const withDerived: Record<string, string> = { ...presetVariables };
+    const primary = withDerived["--primary"];
+    if (primary) {
+      if (!withDerived["--primary-light"]) withDerived["--primary-light"] = lighten(primary);
+      if (!withDerived["--primary-dark"]) withDerived["--primary-dark"] = darken(primary);
+    } else {
+      // Fallback to defaults if preset does not define primary
+      if (!withDerived["--primary-light"]) withDerived["--primary-light"] = defaultPrimaryLight;
+      if (!withDerived["--primary-dark"]) withDerived["--primary-dark"] = defaultPrimaryDark;
+    }
+
+    form.setValue("themeVariables", withDerived, { shouldDirty: true });
     
     // Apply optimistic updates to CSS variables
-    Object.entries(presetVariables).forEach(([key, value]) => {
+    Object.entries(withDerived).forEach(([key, value]) => {
       if (value) {
         document.documentElement.style.setProperty(key, value);
       }
@@ -349,8 +417,20 @@ export function ThemeEditorView({ mode }: ThemeEditorProps) {
   }
 
   function handleReset() {
+    const baseline = currentTheme?.variables ?? {};
+
+    // Re-apply CSS variables to match reset state immediately
+    THEME_VARIABLES.forEach((key) => {
+      const v = (baseline as Record<string, string | undefined>)[key] ?? DEFAULT_THEME.variables?.[key];
+      if (v) {
+        document.documentElement.style.setProperty(key, v);
+      } else {
+        document.documentElement.style.removeProperty(key);
+      }
+    });
+
     form.reset({
-      themeVariables: currentTheme?.variables ?? {},
+      themeVariables: baseline,
     });
     setSelectedPresetId(undefined);
     toast.success("Changes reset");
@@ -429,28 +509,26 @@ export function ThemeEditorView({ mode }: ThemeEditorProps) {
             </TabsList>
 
             <TabsContent value="org" className="space-y-6">
-              <div className="grid grid-cols-2 gap-6">
-                <Card className="border-2">
-                  <CardContent className="p-6">
-                    <PresetSelector 
-                      onSelectPreset={handleSelectPreset}
-                      selectedPresetId={selectedPresetId}
-                    />
-                  </CardContent>
-                </Card>
+              <Card className="border-2">
+                <CardContent className="p-6">
+                  <PresetSelector 
+                    onSelectPreset={handleSelectPreset}
+                    selectedPresetId={selectedPresetId}
+                  />
+                </CardContent>
+              </Card>
 
-                <Card className="border-2">
-                  <CardHeader className="pt-6">
-                    <CardTitle className="text-xl">Theme Preview</CardTitle>
-                    <CardDescription className="text-sm">
-                      See how your theme looks
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="p-6 pt-2">
-                    <ThemePreview />
-                  </CardContent>
-                </Card>
-              </div>
+              <Card className="border-2 p-6">
+                <CardHeader className="p-0">
+                  <CardTitle className="text-base font-semibold">Theme Preview</CardTitle>
+                  <CardDescription className="text-xs">
+                    See how your theme looks
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-0 pb-4">
+                  <ThemePreview />
+                </CardContent>
+              </Card>
 
               <Card className="border-2">
                 <CardContent className="p-6">
