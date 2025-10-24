@@ -207,17 +207,41 @@ export function useDeleteTeam() {
 
 export function useWorkspaceTheme() {
   const { locator } = useSDK();
-  const { org } = Locator.parse(locator);
+  const { org, project } = Locator.parse(locator);
 
   return useQuery({
     queryKey: KEYS.TEAM_THEME(org),
     queryFn: async () => {
-      const data = await getOrgTheme(org);
-      const theme = data?.theme ?? {};
-      return {
+      // Import MCPClient dynamically to avoid circular dependencies
+      const { MCPClient } = await import("../fetcher.ts");
+      
+      // Get org theme as fallback
+      const orgData = await getOrgTheme(org);
+      const orgTheme = orgData?.theme ?? {};
+
+      // Try to get project theme if we have a project context
+      let projectTheme = null;
+      if (project && project !== "personal") {
+        try {
+          projectTheme = await MCPClient.THEME_GET_PROJECT({ projectId: locator });
+        } catch {
+          // Project theme doesn't exist, fall back to org theme
+        }
+      }
+
+      // Merge: DEFAULT_THEME <- orgTheme <- projectTheme
+      const mergedTheme = {
         ...DEFAULT_THEME,
-        ...theme,
+        ...orgTheme,
+        ...(projectTheme || {}),
+        variables: {
+          ...DEFAULT_THEME.variables,
+          ...(orgTheme.variables || {}),
+          ...(projectTheme?.variables || {}),
+        },
       };
+
+      return mergedTheme;
     },
   });
 }

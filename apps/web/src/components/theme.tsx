@@ -5,7 +5,9 @@
 import type { CSSProperties } from "react";
 import { type ThemeVariable, useSDK, useWorkspaceTheme } from "@deco/sdk";
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import gsap from "gsap";
+import { useResourceWatch } from "../hooks/use-resource-watch.ts";
 
 /**
  * Kind of a stale cache for the theme so we don't show the splash screen
@@ -18,6 +20,32 @@ export const clearThemeCache = (workspace: string) => {
   localStorage.removeItem(THEME_CACHE_KEY(workspace));
 };
 
+/**
+ * Hook to watch theme changes in real-time
+ */
+function useThemeWatch() {
+  const { locator } = useSDK();
+  const queryClient = useQueryClient();
+
+  // Watch the deconfig theme.json file for changes
+  useResourceWatch({
+    resourceUri: `deconfig://${locator}/theme.json`,
+    pathFilter: "/theme.json",
+    enabled: !!locator,
+    onNewEvent: () => {
+      // Invalidate theme cache - extract org from locator
+      const parts = locator.split("/").filter(Boolean);
+      const org = parts.length > 0 ? parts[0] : "";
+      
+      queryClient.invalidateQueries({ queryKey: ["team-theme", org] });
+      clearThemeCache(locator);
+      
+      // Dispatch custom event for immediate UI update
+      window.dispatchEvent(new CustomEvent("theme-updated"));
+    },
+  });
+}
+
 export const useTheme = () => {
   const { locator } = useSDK();
   const { data: theme, isLoading: isQueryLoading } = useWorkspaceTheme();
@@ -26,12 +54,28 @@ export const useTheme = () => {
     return cached ? JSON.parse(cached) : null;
   });
 
+  // Watch for theme changes
+  useThemeWatch();
+
   useEffect(() => {
     if (theme) {
       localStorage.setItem(THEME_CACHE_KEY(locator), JSON.stringify(theme));
       setCachedTheme(theme);
     }
-  }, [theme]);
+  }, [theme, locator]);
+
+  // Listen for manual theme updates
+  useEffect(() => {
+    const handleThemeUpdate = () => {
+      clearThemeCache(locator);
+      setCachedTheme(null);
+    };
+
+    window.addEventListener("theme-updated", handleThemeUpdate);
+    return () => {
+      window.removeEventListener("theme-updated", handleThemeUpdate);
+    };
+  }, [locator]);
 
   return {
     data: cachedTheme || theme,

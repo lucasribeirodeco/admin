@@ -26,6 +26,7 @@ import * as promptsAPI from "./prompts/api.ts";
 import * as registryAPI from "./registry/api.ts";
 import type { CreateStubHandlerOptions, MCPClientStub } from "./stub.ts";
 import * as teamsAPI from "./teams/api.ts";
+import * as themeAPI from "./theme/api.ts";
 import * as threadsAPI from "./threads/api.ts";
 import { runTool } from "./tools/api.ts";
 import * as triggersAPI from "./triggers/api.ts";
@@ -223,6 +224,11 @@ export const PROJECT_TOOLS = [
   contractRegister,
   // DECONFIG tools
   ...deconfigAPI.DECONFIG_TOOLS,
+  // Theme tools
+  themeAPI.getProjectTheme,
+  themeAPI.updateProjectTheme,
+  themeAPI.getOrgTheme,
+  themeAPI.updateOrgTheme,
   // Tools
   runTool,
 ] as const;

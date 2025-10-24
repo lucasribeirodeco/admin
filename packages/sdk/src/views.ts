@@ -82,6 +82,15 @@ export const DEFAULT_VIEWS: View[] = [
       path: "/activity",
     },
   },
+  {
+    id: "theme-editor",
+    title: "Theme Editor",
+    icon: "palette",
+    type: "default",
+    metadata: {
+      path: "/theme-editor",
+    },
+  },
 ];
 
 export const viewMetadataSchema = z.discriminatedUnion("type", [
