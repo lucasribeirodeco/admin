@@ -8,7 +8,7 @@ import {
   assertWorkspaceResourceAccess,
 } from "../assertions.ts";
 import type { AppContext } from "../context.ts";
-import { createToolFactory } from "../context.ts";
+import { createToolGroup } from "../context.ts";
 import { mergeThemes } from "../teams/merge-theme.ts";
 import { organizations } from "../schema.ts";
 import { eq } from "drizzle-orm";
@@ -183,11 +183,12 @@ const enhancedThemeSchema = z
     "Theme configuration for the workspace. Only include the properties you want to change - existing values will be preserved.",
   );
 
-export const createTool = createToolFactory("Theme", {
+// Register the Theme tools under a dedicated group id so they surface as integration id `i:theme-management`
+export const createTool = createToolGroup("Theme", {
   name: "Theme Management",
   description: "Manage organization and project-level themes.",
   workspace: true,
-  icon: "https://assets.decocache.com/mcp/theme-management-icon.png",
+  icon: "https://assets.decocache.com/mcp/42dcf0d2-5a2f-4d50-87a6-0e9ebaeae9b5/Agent-Setup.png",
 });
 
 const THEME_FILE_PATH = "/theme.json";

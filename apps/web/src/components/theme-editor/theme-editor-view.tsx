@@ -234,8 +234,13 @@ export function ThemeEditorView({ mode }: ThemeEditorProps) {
       {
         id: crypto.randomUUID(),
         type: "toolset" as const,
-        integrationId: "theme-management",
-        enabledTools: ["THEME_GET_ORG", "THEME_UPDATE_ORG", "THEME_GET_PROJECT", "THEME_UPDATE_PROJECT"],
+        integrationId: "i:theme-management",
+        enabledTools: [
+          "THEME_GET_ORG",
+          "THEME_UPDATE_ORG",
+          "THEME_GET_PROJECT",
+          "THEME_UPDATE_PROJECT",
+        ],
       },
     ];
   }, []);
